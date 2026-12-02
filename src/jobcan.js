@@ -65,7 +65,9 @@ async function downloadWork(page, from, to) {
   //  - 部分一致にすると「勤務データダウンロード」等の非表示ナビを掴み not visible で失敗する（前々回の失敗）
   //  - DOMの el.click() だとユーザー操作扱いにならず、~90秒後の自動DLをChromiumがブロックする（前回の失敗）
   //  → 完全一致(^ダウンロード$)＋visibleに locator.click() でユーザー操作を維持しつつ正しい要素を押す。
-  const dlPromise = page.waitForEvent('download', { timeout: 1080000 }); // 生成は非同期。約19日窓で~10-13分かかる実績あり。余裕を持って18分
+  // 生成は非同期。約19日窓で~10-13分の実績→既定18分。窓を広げる監査用取込は WORK_DL_TIMEOUT_MS で延長可（本番は未設定=18分のまま）。
+  const dlTimeout = parseInt(process.env.WORK_DL_TIMEOUT_MS || '1080000', 10);
+  const dlPromise = page.waitForEvent('download', { timeout: dlTimeout });
   await clickDownload(page, { equals: 'ダウンロード' });
   let download;
   try {

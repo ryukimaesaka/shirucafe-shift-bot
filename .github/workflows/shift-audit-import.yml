@@ -1,0 +1,31 @@
+name: shift-audit-import
+# シフト監査用：作成シフト(予定)を「今日〜+35日」まで取り込む専用ジョブ（別タブ 取込_予定future に全置換）。
+# 本番 shift-import(前日〜+16日) は無改修のまま。窓が広く生成が長いので timeout を厚めに取り、
+# jc-session グループで本番と直列化（同一セッションの取り合い防止）。
+on:
+  # ★受け口GAS(AUDIT_GAS_URL)とSecret設定が済むまでは手動実行のみ。準備完了後に schedule を有効化する。
+  #   有効化する時は下の schedule のコメントを外す（20:00 UTC=翌05:00 JST、本番06:00の前・jc-sessionで直列化）。
+  # schedule:
+  #   - cron: '0 20 * * *'
+  workflow_dispatch: {}
+concurrency:
+  group: jc-session
+  cancel-in-progress: false
+jobs:
+  audit-import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40      # +35日窓は生成が長い（~20-26分想定）。余裕を持って40分。
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm ci || npm install
+      - run: npx playwright install --with-deps chromium
+      - run: node src/audit-import.js
+        env:
+          JC_STATE: ${{ secrets.JC_STATE }}
+          AUDIT_GAS_URL: ${{ secrets.AUDIT_GAS_URL }}
+          RUN_SECRET: ${{ secrets.RUN_SECRET }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          AUDIT_AHEAD_DAYS: '35'
+          WORK_DL_TIMEOUT_MS: '1800000'   # DL生成待ち 30分（本番は未設定=18分）
